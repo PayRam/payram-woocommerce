@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PayRam for WooCommerce
  * Description: Accept crypto payments in WooCommerce via a self-hosted PayRam instance.
- * Version:     0.3.2
+ * Version:     0.3.3
  * Author:      PayRam
  * Text Domain: payram-woocommerce
  * Requires PHP: 7.4
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // no direct access
 }
 
-define( 'PAYRAM_WC_VERSION', '0.3.2' );
+define( 'PAYRAM_WC_VERSION', '0.3.3' );
 define( 'PAYRAM_WC_PLUGIN_FILE', __FILE__ );
 
 /**
@@ -87,15 +87,16 @@ add_action( 'rest_api_init', function () {
  *   https://your-store.com/?payram_return=1
  * PayRam's hosted checkout appends &reference_id=…&invoice_id=… on redirect,
  * and we forward the buyer to the matching order's "order received" page.
+ * That page's address carries the order's secret key, so the order is found
+ * only by its payment's reference, a random id, and never by its number.
  */
 add_action( 'template_redirect', function () {
 	if ( empty( $_GET['payram_return'] ) ) {
 		return;
 	}
-	$invoice_id   = isset( $_GET['invoice_id'] ) ? sanitize_text_field( wp_unslash( $_GET['invoice_id'] ) ) : '';
 	$reference_id = isset( $_GET['reference_id'] ) ? sanitize_text_field( wp_unslash( $_GET['reference_id'] ) ) : '';
 
-	$order = payram_wc_find_order( $invoice_id, $reference_id );
+	$order = '' !== $reference_id ? payram_wc_find_order_by_reference( $reference_id ) : false;
 
 	$url = $order ? $order->get_checkout_order_received_url() : wc_get_page_permalink( 'myaccount' );
 	wp_safe_redirect( $url );
@@ -300,7 +301,7 @@ function payram_wc_ignore_webhook( $gateway, $order, $reference_id, $reason ) {
 
 /**
  * Helper: the order PayRam names, by invoice id (= WooCommerce order id),
- * else by the stored reference id. Used by the buyer return and the webhook.
+ * else by the stored reference id. Used by the webhook.
  */
 function payram_wc_find_order( $invoice_id, $reference_id ) {
 	$order = '' !== (string) $invoice_id ? wc_get_order( $invoice_id ) : false;

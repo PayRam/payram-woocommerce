@@ -353,6 +353,38 @@ ctl( '/_control/set', array( 'reference_id' => $ref_j, 'paymentState' => 'CANCEL
 webhook( array( 'invoice_id' => (string) $j, 'reference_id' => $ref_j, 'status' => 'CANCELLED' ) );
 check( 'J2 CANCELLED for this order\'s reference -> cancelled', 'cancelled' === reload( $j )->get_status() );
 
+// ------------------------------------------- K: buyer return shows no stranger an order
+echo "[K] buyer return: the reference is the only way to an order\n";
+/** Where the return link sends a visitor with no cookies. */
+function return_to( $query ) {
+	$r = wp_remote_get( 'http://payram-woo-e2e-wp/?payram_return=1' . $query, array( 'redirection' => 0, 'timeout' => 30 ) );
+	if ( is_wp_error( $r ) ) {
+		throw new Exception( 'return call failed: ' . $r->get_error_message() );
+	}
+	return (string) wp_remote_retrieve_header( $r, 'location' );
+}
+$k = make_order( '10.00' );
+list( , $ref_k ) = pay( $k );
+$k_key    = reload( $k )->get_order_key();
+$k_bank   = make_order( '10.00', 'bacs' );
+$bank_key = reload( $k_bank )->get_order_key();
+check( 'K1 the order\'s own reference -> its order page', false !== strpos( return_to( "&reference_id=$ref_k&invoice_id=$k" ), $k_key ) );
+$guesses = array(
+	'order number alone'                    => "&invoice_id=$k",
+	'order number with a wrong reference'   => "&invoice_id=$k&reference_id=00000000-0000-0000-0000-000000000000",
+	'order number with an empty reference'  => "&invoice_id=$k&reference_id=",
+	'reference sent as a list'              => "&invoice_id=$k&reference_id[]=$ref_k",
+	'nothing'                               => '',
+);
+foreach ( $guesses as $name => $query ) {
+	$to = return_to( $query );
+	check( "K2 $name -> no order key", '' !== $to && false === strpos( $to, 'wc_order_' ), $to );
+}
+$to = return_to( "&invoice_id=$k_bank" );
+check( 'K3 an order paid another way -> no order key', '' !== $to && false === strpos( $to, $bank_key ) && false === strpos( $to, 'wc_order_' ), $to );
+$to = return_to( "&invoice_id=$k_bank&reference_id=$ref_k" );
+check( 'K4 a real reference never opens a different order', false === strpos( $to, $bank_key ) && false !== strpos( $to, $k_key ), $to );
+
 echo "\nRESULT HPOS $hpos: " . $GLOBALS['pass'] . ' passed, ' . count( $GLOBALS['fail'] ) . " failed\n";
 foreach ( $GLOBALS['fail'] as $n ) {
 	echo "  failed: $n\n";

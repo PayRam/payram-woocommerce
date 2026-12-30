@@ -3,7 +3,7 @@ Contributors: payram
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 
 Accept crypto payments in WooCommerce via a self-hosted PayRam instance.
 
@@ -38,6 +38,11 @@ hosted crypto checkout, and completes the order when PayRam reports payment.
            otherwise it goes on hold with a note.
 
 == Changelog ==
+= 0.3.3 =
+* Security: the link that brings a buyer back from PayRam opens an order only
+  by its payment's PayRam reference, no longer by the order number. All shops
+  should update.
+
 = 0.3.2 =
 * Security: a payment update changes only the order it belongs to. The
   plugin checks that the webhook's PayRam reference is the one this order's
